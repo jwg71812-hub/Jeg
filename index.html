@@ -90,7 +90,7 @@ footer{text-align:center;color:#748092;font-size:11px;margin-top:24px}
   <p class="notice">La conversión usa codificación FLAC sin pérdida, sin normalizar ni aplicar efectos. Se mantienen los nombres y las rutas de las carpetas. El programa muestra los datos de audio que puede verificar; si un archivo usa una codificación AIFF no compatible o no puede convertirse, se marca como error y no se incluye como si estuviera convertido correctamente.</p>
   <p class="notice"><strong>Nota:</strong> FLAC conserva los valores PCM decodificados, no necesariamente todos los metadatos privados del AIFF. Los archivos que no sean AIFF/AIFF-C PCM compatible pueden requerir otro tratamiento.</p>
 </section>
-<footer>AIFF to FLAC · herramienta personal · requiere origen HTTPS para FFmpeg</footer>
+<footer>AIFF to FLAC · herramienta personal · Worker alojado en el mismo sitio</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -154,8 +154,9 @@ async function ensureEngine(){
  setProgress(0,'Cargando motor de conversión…');
  ffmpeg=new FFmpeg();
  ffmpeg.on('progress',({progress})=>{if(busy)setProgress(Math.min(99,progress*100),'Convirtiendo archivo actual…')});
- const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
- await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
+ const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ const classWorkerURL=new URL('./lib/worker.js',window.location.href).href;
+ await ffmpeg.load({classWorkerURL,coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
  loaded=true;
 }
 zipInput.addEventListener('change',async e=>{

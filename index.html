@@ -90,13 +90,12 @@ footer{text-align:center;color:#748092;font-size:11px;margin-top:24px}
   <p class="notice">La conversión usa codificación FLAC sin pérdida, sin normalizar ni aplicar efectos. Se mantienen los nombres y las rutas de las carpetas. El programa muestra los datos de audio que puede verificar; si un archivo usa una codificación AIFF no compatible o no puede convertirse, se marca como error y no se incluye como si estuviera convertido correctamente.</p>
   <p class="notice"><strong>Nota:</strong> FLAC conserva los valores PCM decodificados, no necesariamente todos los metadatos privados del AIFF. Los archivos que no sean AIFF/AIFF-C PCM compatible pueden requerir otro tratamiento.</p>
 </section>
-<footer>AIFF to FLAC · herramienta personal · Worker alojado en el mismo sitio</footer>
+<footer>AIFF to FLAC v1.3 · core ESM y Worker local</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="module">
 import { FFmpeg } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
-import { toBlobURL } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js';
 
 const $ = id => document.getElementById(id);
 const zipInput=$('zipInput'), convertBtn=$('convertBtn'), downloadBtn=$('downloadBtn'), clearBtn=$('clearBtn');
@@ -154,9 +153,14 @@ async function ensureEngine(){
  setProgress(0,'Cargando motor de conversión…');
  ffmpeg=new FFmpeg();
  ffmpeg.on('progress',({progress})=>{if(busy)setProgress(Math.min(99,progress*100),'Convirtiendo archivo actual…')});
- const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
  const classWorkerURL=new URL('./lib/worker.js',window.location.href).href;
- await ffmpeg.load({classWorkerURL,coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
+ // El worker es un módulo: carga el core ESM directamente, no como blob UMD.
+ await ffmpeg.load({
+   classWorkerURL,
+   coreURL:base+'/ffmpeg-core.js',
+   wasmURL:base+'/ffmpeg-core.wasm'
+ });
  loaded=true;
 }
 zipInput.addEventListener('change',async e=>{
@@ -195,7 +199,11 @@ convertBtn.addEventListener('click',async()=>{
   updateStats();
   const failed=audioFiles.length-converted.length;
   $('progressLabel').textContent=failed?`Finalizado: ${converted.length} convertidos, ${failed} con error`:'Conversión completada correctamente';
- }catch(err){console.error(err);alert('Error al iniciar la conversión: '+err.message)}
+  }catch(err){
+  console.error('Error al iniciar FFmpeg:',err);
+  const detail = err?.message || err?.toString?.() || JSON.stringify(err) || 'Error desconocido al cargar FFmpeg';
+  alert('Error al iniciar la conversión: '+detail);
+ }
  finally{busy=false;renderFiles();updateStats()}
 });
 downloadBtn.addEventListener('click',async()=>{

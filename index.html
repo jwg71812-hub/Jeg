@@ -90,7 +90,7 @@ footer{text-align:center;color:#748092;font-size:11px;margin-top:24px}
   <p class="notice">La conversión usa codificación FLAC sin pérdida, sin normalizar ni aplicar efectos. Se mantienen los nombres y las rutas de las carpetas. El programa muestra los datos de audio que puede verificar; si un archivo usa una codificación AIFF no compatible o no puede convertirse, se marca como error y no se incluye como si estuviera convertido correctamente.</p>
   <p class="notice"><strong>Nota:</strong> FLAC conserva los valores PCM decodificados, no necesariamente todos los metadatos privados del AIFF. Los archivos que no sean AIFF/AIFF-C PCM compatible pueden requerir otro tratamiento.</p>
 </section>
-<footer>AIFF to FLAC v1.4 · diagnóstico de errores por archivo</footer>
+<footer>AIFF to FLAC v1.5 · copia segura de memoria</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -193,7 +193,7 @@ convertBtn.addEventListener('click',async()=>{
    const f=audioFiles[i],input='input_'+i+'.aif',output='output_'+i+'.flac';
    setProgress(i/audioFiles.length*100,`Convirtiendo ${i+1}/${audioFiles.length}: ${f.path}`);
    try{
-    await ffmpeg.writeFile(input,f.data);
+    await ffmpeg.writeFile(input,f.data.slice());
     // FLAC is lossless. No resampling, normalization, channel conversion or effects.
     const exitCode=await ffmpeg.exec(['-hide_banner','-y','-i',input,'-map','0:a:0','-vn','-c:a','flac','-compression_level','8',output]);
     if(exitCode!==0)throw new Error('FFmpeg terminó con código '+exitCode+'; revisa si el AIFF usa un códec no compatible.');

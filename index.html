@@ -90,7 +90,7 @@ footer{text-align:center;color:#748092;font-size:11px;margin-top:24px}
   <p class="notice">La conversión usa codificación FLAC sin pérdida, sin normalizar ni aplicar efectos. Se mantienen los nombres y las rutas de las carpetas. El programa muestra los datos de audio que puede verificar; si un archivo usa una codificación AIFF no compatible o no puede convertirse, se marca como error y no se incluye como si estuviera convertido correctamente.</p>
   <p class="notice"><strong>Nota:</strong> FLAC conserva los valores PCM decodificados, no necesariamente todos los metadatos privados del AIFF. Los archivos que no sean AIFF/AIFF-C PCM compatible pueden requerir otro tratamiento.</p>
 </section>
-<footer>AIFF to FLAC v1.3 · core ESM y Worker local</footer>
+<footer>AIFF to FLAC v1.4 · diagnóstico de errores por archivo</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -110,9 +110,19 @@ function renderFiles(){
  audioFiles.forEach((f,i)=>{
   const c=converted.find(x=>x.path===f.path), el=document.createElement('div');el.className='file';
   const left=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div'),status=document.createElement('div');
-  name.className='filename';name.textContent=f.path;meta.className='meta';meta.textContent=fmtBytes(f.data.length)+(c&&c.info?' · '+c.info:'');
-  status.className='status'+(c?' ok':'');status.textContent=c?'Convertido':'Pendiente';
-  left.append(name,meta);el.append(left,status);list.append(el);
+  name.className='filename';name.textContent=f.path;meta.className='meta';
+  meta.textContent=fmtBytes(f.data.length)+(c&&c.info?' · '+c.info:'');
+  status.className='status'+(c?' ok':(f.error?' err':''));
+  status.textContent=c?'Convertido':(f.error?'Error':'Pendiente');
+  left.append(name,meta);
+  if(f.error){
+   const detail=document.createElement('div');
+   detail.className='meta';detail.style.color='var(--red)';
+   detail.style.gridColumn='1 / -1';
+   detail.textContent='Motivo: '+f.error;
+   el.append(left,status,detail);
+  }else{el.append(left,status)}
+  list.append(el);
  });
 }
 function readU16(v,o){return v.getUint16(o,false)}
@@ -185,13 +195,17 @@ convertBtn.addEventListener('click',async()=>{
    try{
     await ffmpeg.writeFile(input,f.data);
     // FLAC is lossless. No resampling, normalization, channel conversion or effects.
-    await ffmpeg.exec(['-hide_banner','-y','-i',input,'-map','0:a:0','-vn','-c:a','flac','-compression_level','8',output]);
+    const exitCode=await ffmpeg.exec(['-hide_banner','-y','-i',input,'-map','0:a:0','-vn','-c:a','flac','-compression_level','8',output]);
+    if(exitCode!==0)throw new Error('FFmpeg terminó con código '+exitCode+'; revisa si el AIFF usa un códec no compatible.');
     const out=await ffmpeg.readFile(output);
     if(!(out instanceof Uint8Array)||out.length<42||String.fromCharCode(...out.slice(0,4))!=='fLaC')throw new Error('La salida no parece un FLAC válido');
     const info=flacInfo(out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength));
     converted.push({path:f.path.replace(/\.(aif|aiff)$/i,'.flac'),data:out,info,originalInfo:aiffInfo(f.data.buffer.slice(f.data.byteOffset,f.data.byteOffset+f.data.byteLength))});
     await ffmpeg.deleteFile(output);
-   }catch(err){console.error('Error en '+f.path,err);f.error=err.message}
+   }catch(err){
+    console.error('Error en '+f.path,err);
+    f.error=err?.message||err?.toString?.()||'Error desconocido (sin detalle del navegador)';
+   }
    try{await ffmpeg.deleteFile(input)}catch{}
    renderFiles();$('done').textContent=converted.length;
    setProgress((i+1)/audioFiles.length*100,`Procesados ${i+1} de ${audioFiles.length}`);
